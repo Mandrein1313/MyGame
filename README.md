@@ -1,0 +1,6 @@
+# ล่ากระสือ 3D (Native Java Third-Person) - v5
+- แก้อาการกระพริบเปลี่ยนสี (ชมพู/ฟ้า/ดำ) ด้วย SurfaceHolder.Callback, ล้างเฟรมด้วย drawColor และแยก Shader ของท้องฟ้า/พื้นดิน
+- กันค่า HP bar เกินขอบเขตและรีเซ็ตสถานะ Paint ทุกเฟรม
+
+- v6 แก้อาการหน้าจอกระพริบ/เห็นสีแปลกตอนเริ่มเกม หมุนจอ หรือกลับจาก background ด้วย SurfaceView แบบ opaque, ตรวจ lifecycle ของ surface ก่อน lockCanvas และไม่สร้างฉากใหม่ทุกครั้งที่ buffer เปลี่ยนขนาด
+- ป้องกันการปลดล็อก Canvas ผิดจังหวะ และรีเซ็ตเวลาเฟรมหลัง surface ถูกทำลาย
