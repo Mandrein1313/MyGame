@@ -32,10 +32,13 @@ public class GameView extends SurfaceView implements Runnable {
     private volatile boolean disposed = false;
     private final SurfaceHolder holder;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint skyPaint = new Paint();
+    private final Paint groundPaint = new Paint();
     private final Random rng = new Random();
     private final SoundManager sound;
 
     private float w, h;
+    private float cachedHorizonY = -1f;
     private float time = 0f;
 
     // 3D World state (x, z in meters, yaw in radians)
@@ -103,6 +106,28 @@ public class GameView extends SurfaceView implements Runnable {
         super(context);
         holder = getHolder();
         sound = new SoundManager(context);
+        holder.addCallback(new SurfaceHolder.Callback() {
+            @Override
+            public void surfaceCreated(SurfaceHolder hHolder) {
+                cachedHorizonY = -1f;
+            }
+
+            @Override
+            public void surfaceChanged(SurfaceHolder hHolder, int format, int width, int height) {
+                if (width > 0 && height > 0) {
+                    w = width;
+                    h = height;
+                    cachedHorizonY = -1f;
+                    initScene();
+                }
+            }
+
+            @Override
+            public void surfaceDestroyed(SurfaceHolder hHolder) {
+                running = false;
+                cachedHorizonY = -1f;
+            }
+        });
     }
 
     private void initScene() {
@@ -407,12 +432,21 @@ public class GameView extends SurfaceView implements Runnable {
         }
 
         float horizonY = h * 0.54f;
+        if (Math.abs(cachedHorizonY - horizonY) > 0.5f) {
+            cachedHorizonY = horizonY;
+            skyPaint.setShader(new LinearGradient(0, 0, 0, horizonY,
+                    0xFF0A1426, 0xFF23394D, Shader.TileMode.CLAMP));
+            groundPaint.setShader(new LinearGradient(0, horizonY, 0, h,
+                    0xFF243832, 0xFF3E5248, Shader.TileMode.CLAMP));
+        }
+
+        // Clear frame & reset paint state before drawing
+        c.drawColor(0xFF0A1426);
+        paint.reset();
+        paint.setAntiAlias(true);
 
         // 1. Night Sky
-        paint.setShader(new LinearGradient(0, 0, 0, horizonY,
-                0xFF0A1426, 0xFF23394D, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, horizonY, paint);
-        paint.setShader(null);
+        c.drawRect(0, 0, w, horizonY, skyPaint);
 
         paint.setColor(0xFFE2E8F0);
         for (float[] s : stars) {
@@ -421,10 +455,7 @@ public class GameView extends SurfaceView implements Runnable {
         }
 
         // 2. Ground plane
-        paint.setShader(new LinearGradient(0, horizonY, 0, h,
-                0xFF243832, 0xFF3E5248, Shader.TileMode.CLAMP));
-        c.drawRect(0, horizonY, w, h, paint);
-        paint.setShader(null);
+        c.drawRect(0, horizonY, w, h, groundPaint);
 
         float camX = px - (float) Math.sin(yaw) * camDist;
         float camZ = pz - -(float) Math.cos(yaw) * camDist;
@@ -519,8 +550,9 @@ public class GameView extends SurfaceView implements Runnable {
         int glow = type == 0 ? 0xAA34D399 : (type == 1 ? 0xAAFB7185 : 0xAAF59E0B);
         int core = type == 0 ? 0xFF6EE7B7 : (type == 1 ? 0xFFFDA4AF : 0xFFFCD34D);
 
-        paint.setShader(new RadialGradient(pr[0], pr[1], r * 2.1f, glow, 0x00000000, Shader.TileMode.CLAMP));
-        c.drawCircle(pr[0], pr[1], r * 2.1f, paint);
+        float glowR = Math.max(12f, r * 2.1f);
+        paint.setShader(new RadialGradient(pr[0], pr[1], glowR, glow, 0x00000000, Shader.TileMode.CLAMP));
+        c.drawCircle(pr[0], pr[1], glowR, paint);
         paint.setShader(null);
         paint.setColor(core);
         c.drawCircle(pr[0], pr[1], r, paint);
@@ -566,7 +598,8 @@ public class GameView extends SurfaceView implements Runnable {
         paint.setColor(0xFF0F172A);
         c.drawRoundRect(new RectF(w * 0.025f, h * 0.185f, w * 0.30f, h * 0.215f), 10, 10, paint);
         paint.setColor(0xFF10B981);
-        c.drawRoundRect(new RectF(w * 0.025f, h * 0.185f, w * 0.025f + w * 0.275f * (hp / 100f), h * 0.215f), 10, 10, paint);
+        float hpRatio = Math.max(0f, Math.min(1f, hp / 100f));
+        c.drawRoundRect(new RectF(w * 0.025f, h * 0.185f, w * 0.025f + w * 0.275f * hpRatio, h * 0.215f), 10, 10, paint);
 
         paint.setColor(Color.WHITE);
         paint.setTextSize(24f);
